@@ -1,9 +1,11 @@
 // herb-dryer 첫 브레드보드 테스트: I2C 스캔만 한다 (5초마다, 100kHz).
-// v3.6.0 기대 구성: 메인 0x44 SHT31 · 0x70 DFR0576(TCA9548A)
-//                  먹스 ch0 0x77 BME688 #1, ch1 0x77 BME688 #2, ch2 0x27 LCD
+// 기대 구성: 메인 0x44 SHT31 · 0x70 TCA9548A
+//           먹스 ch0 0x77 BME688 #1, ch1 0x77 BME688 #2, ch2 0x27 LCD
+// M1에서 작동 펌웨어로 바뀌어도 이 스캔은 시리얼 명령으로 남긴다.
 #include <Arduino.h>
 #include <Wire.h>
 #include "pins.h"
+#include "config.h"  // M0: 빌드 때 static_assert 검사 + 버전 출력만
 
 struct Known { uint8_t addr; const char *name; };
 static const Known KNOWN[] = {
@@ -11,7 +13,7 @@ static const Known KNOWN[] = {
     {0x3F, "LCD1602 I2C 백팩 (PCF8574A)"},
     {0x44, "SHT31"},
     {0x45, "SHT31 (ADDR=HIGH)"},
-    {0x70, "DFR0576 I2C 멀티플렉서 (TCA9548A)"},
+    {0x70, "TCA9548A I2C 멀티플렉서"},
     {0x77, "BME688 (#1 = ch0 전실, #2 = ch1 흡기)"},
     {0x29, "TCS34725 (v3.1에서 삭제된 부품)"},
 };
@@ -32,8 +34,8 @@ void setup() {
   Serial.begin(115200);
   delay(500);
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL, I2C_FREQ_HZ);
-  Serial.printf("\nherb-dryer I2C scan (SDA=%d, SCL=%d, %lu Hz)\n",
-                PIN_I2C_SDA, PIN_I2C_SCL, (unsigned long)I2C_FREQ_HZ);
+  Serial.printf("\nherb-dryer %s I2C scan (SDA=%d, SCL=%d, %lu Hz)\n",
+                FW_VERSION, PIN_I2C_SDA, PIN_I2C_SCL, (unsigned long)I2C_FREQ_HZ);
 }
 
 static bool muxSelect(uint8_t mask) {   // 비트마스크로 채널 열기 (0 = 모두 닫기)
@@ -66,7 +68,7 @@ void loop() {
     }
     muxSelect(0);                         // 끝나면 모든 채널 닫기
   } else {
-    Serial.println("  (DFR0576 0x70 없음 → 채널 스캔 생략)");
+    Serial.println("  (TCA9548A 0x70 없음 → 채널 스캔 생략)");
   }
   Serial.printf("found %d device(s)\n\n", found);
   delay(5000);

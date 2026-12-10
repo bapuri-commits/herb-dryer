@@ -12,15 +12,16 @@
 #pragma once
 #include <stdint.h>
 
-// ---- I2C 100kHz (v3.6.0): 메인 = SHT31 0x44 + DFR0576(TCA9548A) 0x70
-//      먹스 채널: ch0 BME688 #1 0x77(전실), ch1 BME688 #2 0x77(흡기), ch2 LCD 0x27
-//      DFR0576 VCC = 3V3 (5V 금지: VCC ≤ 4V여야 메인 쪽 Vpass ≤ 2.7V). LCD VCC는 5V, SDA·SCL·GND만 ch2
+// ---- I2C 100kHz: 메인 = SHT31 0x44 + TCA9548A 0x70 (일반 8채널 모듈, 12/2 DFR0576에서 바꿈. 명령 같음)
+//      먹스 채널: ch0 BME688 #1 0x77(전실), ch1 BME688 #2 0x77(흡기), ch2 LCD 0x27(0x3F일 수도)
+//      TCA9548A VCC = 3V3 (5V 금지: VCC ≤ 4V여야 메인 쪽 Vpass ≤ 2.7V). LCD VCC는 5V, SDA·SCL·GND만 ch2
+//      [가정] 채널 쪽 풀업 유무 미확인 → 채널 스캔에서 안 잡히면 그 채널 SDA·SCL에 10kΩ를 3V3로 추가
 constexpr int PIN_I2C_SDA = 21;  // I2C 데이터
 constexpr int PIN_I2C_SCL = 22;  // I2C 클럭
 constexpr uint32_t I2C_FREQ_HZ = 100000;  // 배선이 길고 히터선 근처라 100kHz 이하
-constexpr uint8_t I2C_MUX_ADDR = 0x70;   // DFR0576 다이얼 전부 0
+constexpr uint8_t I2C_MUX_ADDR = 0x70;   // TCA9548A A0·A1·A2 = GND
 constexpr uint8_t MUX_CH_BME1 = 0;       // BME688 #1 (전실) 0x77
-constexpr uint8_t MUX_CH_BME2 = 1;       // BME688 #2 (흡기) 0x77
+constexpr uint8_t MUX_CH_BME2 = 1;       // BME688 #2 (흡기 = 바깥 공기) 0x77
 constexpr uint8_t MUX_CH_LCD  = 2;       // LCD 0x27 (5V 풀업 → 먹스가 레벨 분리)
 
 // ---- HX711 로드셀 앰프 (3.3V 동작)
@@ -28,11 +29,13 @@ constexpr int PIN_HX711_DT  = 16;  // HX711 데이터 출력
 constexpr int PIN_HX711_SCK = 17;  // HX711 클럭
 
 // ---- 출력 (setup() 맨 앞에서 LOW로 둔다)
-constexpr int PIN_HEATER_PWM   = 25;  // DFR0457 #1 → PTC 100W (LEDC 1kHz, 켤 때 2~3초 소프트 스타트)
+constexpr int PIN_HEATER_PWM   = 25;  // DFR0457 #1 → PTC 100W (LEDC 100Hz, 켤 때 10%부터 소프트 스타트)
 constexpr int HEATER_MAX_DUTY_PCT = 80;  // 100W × 80% (10A 어댑터·퓨즈 여유)
+constexpr uint32_t HEATER_PWM_FREQ_HZ = 100;  // 12/1: DFR0457 Ton 20µs·Toff 50µs → 1kHz면 주기의 7%, 100Hz면 0.7%
 constexpr int PIN_FAN_CIRC_PWM = 26;  // 60mm 순환팬 4핀 PWM (운전 중 60~100%)
 constexpr int PIN_FAN_IN_PWM   = 27;  // 40mm 흡기팬 PWM = 환기량 = 습도 조절 (10kΩ 직렬)
 constexpr int FAN_IN_MAX_DUTY_PCT = 30;  // 100%면 바깥 공기 데우는 데 ~90W
+constexpr uint32_t FAN_PWM_FREQ_HZ = 25000;  // 4핀 팬 PWM 규격 (순환·흡기 둘 다)
 constexpr int PIN_FAN_IN_POWER = 2;   // DFR0457 #3 → 흡기팬 12V 차단 (부팅핀: 위 주의 참고)
                                       // 끊기 전에 PIN_FAN_IN_PWM 을 INPUT으로 (PWM·타코선 10kΩ 직렬)
 
@@ -40,8 +43,9 @@ constexpr int PIN_FAN_IN_POWER = 2;   // DFR0457 #3 → 흡기팬 12V 차단 (�
 constexpr int PIN_FAN_CIRC_TACH = 34;  // 순환팬 회전 감지 — 멈추면 히터 차단
 constexpr int PIN_FAN_IN_TACH   = 35;  // 흡기팬 회전 감지 (10kΩ 직렬)
 
-// ---- 소프트 한계
-constexpr float PLENUM_MAX_C = 58.0f;  // DS18B20 플레넘 온도 상한 (하드웨어 서모스탯 65°C 전)
+// ---- 소프트 한계 (펌웨어 = 2차 안전. 1차는 95°C·65°C 서모스탯 + 10A 퓨즈)
+constexpr float PLENUM_MAX_C  = 58.0f;  // DS18B20 플레넘 온도 상한 (하드웨어 서모스탯 65°C 전)
+constexpr float CHAMBER_MAX_C = 50.0f;  // SHT31 챔버 절대 최대 (설계 원칙: 운전 35~45°C, 최대 50°C)
 
 // ---- DS18B20 OneWire (플레넘)
 constexpr int PIN_ONEWIRE = 4;  // DS18B20 데이터 (4.7kΩ 풀업)
